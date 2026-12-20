@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#10151c"><meta name="description" content="Tacho – privater GPS-Geschwindigkeitsmesser für Smartphone und Browser.">
+<link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" href="./icon-192.png"><link rel="icon" href="./icon-192.png">
+<link rel="stylesheet" href="./style.css"><title>Tacho · Web Beta</title>
+</head>
+<body>
+<main class="app">
+<header><div class="brand"><img src="./icon-192.png" width="38" height="38" alt=""><div><h1>Tacho</h1><p>Web Beta · GPS</p></div></div><button id="settings" class="secondary">Einstellungen</button></header>
+<div class="selectWrap"><label for="mode" class="sr">Bewegungsart</label><select id="mode"></select></div>
+<div class="row switches"><button id="display" class="secondary">Klassisch · wechseln</button><button id="unit" class="secondary">km/h · wechseln</button></div>
+<section class="speed-card" aria-label="Geschwindigkeitsmesser">
+<div class="status"><span id="dot"></span><span id="status" role="status">Bereit</span></div>
+<canvas id="gauge" role="img" aria-label="Geschwindigkeit nicht verfügbar"></canvas>
+<div id="digit" hidden><span id="digital">—</span><p id="digitalUnit">km/h</p></div>
+<p id="precision">GPS-Genauigkeit unbekannt</p>
+</section>
+<section class="metrics" aria-label="Messwerte"><article><h2>Durchschnitt (GPS)</h2><strong id="average">—</strong></article><article><h2>Höchstwert</h2><strong id="max">—</strong></article><article><h2>Strecke</h2><strong id="distance">0,00 km</strong></article><article><h2>Gültige Messzeit</h2><strong id="duration">00:00:00</strong></article></section>
+<button id="start" class="primary">Messung starten</button>
+<div class="row"><button id="save" class="secondary">Fahrt speichern</button><button id="history" class="secondary">Verlauf</button></div>
+<p class="notice" id="notice">Im Browser muss Tacho im Vordergrund bleiben. Bei gesperrtem Bildschirm oder fehlendem GPS kann die Messung unterbrochen werden.</p>
+<div class="row"><button id="install" class="secondary">Zum Home-Bildschirm</button><button id="feedback" class="secondary">Feedback geben</button></div>
+<footer>Werbefrei · Keine Koordinaten gespeichert · Kein Standort-Upload</footer>
+</main>
+<dialog id="settingsDialog"><form method="dialog" class="modal"><div class="modal-head"><h2>Einstellungen</h2><button class="close" value="cancel" aria-label="Schließen">×</button></div><label class="field">Darstellung<select id="theme"><option value="dark">Dunkel</option><option value="light">Hell</option><option value="system">System</option></select></label><label class="field">Tachofarbe<select id="accent"><option value="0">Mintgrün</option><option value="1">Blau</option><option value="2">Orange</option><option value="3">Rot</option><option value="4">Violett</option><option value="5">Neutral</option></select></label><label class="toggle"><input id="awake" type="checkbox"> Bildschirm wach halten (falls unterstützt)</label><button id="reset" type="button" class="danger">Aktuelle Messung löschen</button><button class="primary" value="ok">Fertig</button></form></dialog>
+<dialog id="historyDialog"><form method="dialog" class="modal"><div class="modal-head"><h2>Gespeicherte Fahrten</h2><button class="close" value="cancel" aria-label="Schließen">×</button></div><div id="historyList"></div><button id="clearHistory" type="button" class="danger">Verlauf löschen</button><button class="primary" value="ok">Schließen</button></form></dialog>
+<dialog id="feedbackDialog"><form method="dialog" class="modal"><div class="modal-head"><h2>Testfeedback</h2><button class="close" value="cancel" aria-label="Schließen">×</button></div><div id="ratings"></div><label class="field">Verbesserungsvorschläge<textarea id="notes" rows="4" placeholder="Was funktioniert gut? Was sollte besser sein?"></textarea></label><p class="notice">Nur diese Angaben werden geteilt – keine Fahrtdaten.</p><button id="shareFeedback" type="button" class="primary">Feedback teilen / kopieren</button></form></dialog>
+<dialog id="installDialog"><form method="dialog" class="modal"><div class="modal-head"><h2>Auf dem Startbildschirm</h2><button class="close" aria-label="Schließen">×</button></div><h3>iPhone · Safari</h3><ol><li>Diese Seite in Safari öffnen.</li><li>Teilen-Symbol antippen.</li><li>„Zum Home-Bildschirm“ wählen und hinzufügen.</li></ol><h3>Windows · Edge oder Chrome</h3><p>Im Browser öffnen oder über das Browser-Menü als App installieren, falls verfügbar.</p><p class="notice">Eine Standortfreigabe und ein Gerät mit geeigneter Standortbestimmung sind erforderlich. Windows-PCs liefern oft keine brauchbaren GPS-Daten.</p><button class="primary">Verstanden</button></form></dialog>
+<div id="toast" role="status" hidden></div>
+<script type="module" src="./app.mjs"></script>
+</body></html>
