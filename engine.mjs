@@ -10,10 +10,10 @@ export class Engine {
  reset(){this.totals=emptyTotals();this.clear(this.running?'GPS wird gesucht':'Bereit');}
  current(now=Date.now()){if(this.running&&this.reading.at!==null&&now-this.reading.at>8000)return {speed:null,accuracy:null,status:'GPS-Signal verloren',at:null};return this.reading;}
  sample(f,mode,now=Date.now()){
-  if(!this.running||!Number.isFinite(f.at)||f.at>now+1000||now-f.at>12000||(this.last&&f.at<=this.last.at))return false;
+  if(!this.running||!Number.isFinite(f.at)||f.at>now+1000||now-f.at>8000||(this.last&&f.at<=this.last.at))return false;
   const valid=Number.isFinite(f.lat)&&Math.abs(f.lat)<=90&&Number.isFinite(f.lon)&&Math.abs(f.lon)<=180&&Number.isFinite(f.acc)&&f.acc>=0&&f.acc<=50;
   if(!valid){this.clear('GPS ungenau');return false;}
-  if(this.last&&f.at-this.last.at>15000)this.clear('GPS wird neu gesucht');
+  if(this.last&&f.at-this.last.at>8000)this.clear('GPS wird neu gesucht');
   const ceiling=['walk','hike'].includes(mode)?3.5:650;
   if(!this.anchor)this.anchor=f;
   const dt=(f.at-this.anchor.at)/1000, d=distance(this.anchor,f), noise=Math.max(2.5,Math.hypot(f.acc,this.anchor.acc)*.75);

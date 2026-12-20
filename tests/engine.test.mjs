@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import {Engine,scale} from '../engine.mjs';
+const fix=(sec,m,raw=null,acc=2)=>({lat:m/111194.9266,lon:0,acc,raw,at:sec*1000});
+let e=new Engine();e.start();
+for(let i=1;i<=2001;i++)e.sample(fix(i,i-1,1),'walk',i*1000);
+assert.ok(Math.abs(e.totals.metres-2000)<6);assert.ok(e.totals.maximum<1.01);
+const old=e.totals.metres;e.sample(fix(2002,2001,19/3.6),'walk',2002000);assert.ok(e.totals.maximum<1.1);assert.ok(e.current(2013000).speed===null);
+const paused=e.totals.metres;e.stop();e.start();e.sample(fix(2200,2400,1),'walk',2200000);assert.equal(e.totals.metres,paused);
+e.reset();for(let i=1;i<=120;i++)e.sample(fix(i,i*1.5),'walk',i*1000);assert.ok(e.totals.metres>170&&e.totals.metres<182);
+e.reset();for(let i=1;i<=100;i++)e.sample(fix(i,i%2),'walk',i*1000);assert.ok(e.totals.metres<1);
+e.reset();e.sample(fix(100,0,10),'car',100000);e.sample(fix(104,40,10),'car',104000);const before=e.totals.metres;e.sample(fix(140,400,10),'car',140000);assert.equal(e.totals.metres,before);
+assert.equal(scale('car',0,false),520);assert.equal(scale('train',0,false),800);assert.equal(scale('plane',0,false),2000);assert.ok(scale('car',600,false)>=600);
+console.log('PASS: 12 checks (2 km walk, spike, GPS loss, pause, fallback, stationary, scales)');

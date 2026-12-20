@@ -1,12 +1,13 @@
-import {Engine,modes,scale,emptyTotals} from './engine.mjs';
+import {Engine,modes,scale,emptyTotals} from './engine.mjs?v=2';
+import {GpsConnection} from './gps.mjs?v=2';
 const $=id=>document.getElementById(id);
 const read=(key,fallback)=>{try{return JSON.parse(localStorage.getItem('tacho.'+key))??fallback}catch{return fallback}};
 const write=(key,val)=>{try{localStorage.setItem('tacho.'+key,JSON.stringify(val));return true}catch{return false}};
-let prefs={mode:'auto',classic:true,mph:false,theme:'dark',accent:0,awake:false,...read('prefs',{})};
+let prefs={mode:'auto',classic:true,mph:false,theme:'dark',accent:0,awake:false,autoTrack:true,...read('prefs',{})};
 if(!modes.some(m=>m[0]===prefs.mode))prefs.mode='auto';
 let trips=read('trips',[]);if(!Array.isArray(trips))trips=[];
 const engine=new Engine(read('totals',emptyTotals())||emptyTotals());
-let watch=null,wakeLock=null,toastTimer,trackingGeneration=0;
+let wakeLock=null,toastTimer,wakeGeneration=0;
 const media=matchMedia('(prefers-color-scheme: light)');
 const darkColors=['#6fe6b3','#75bbff','#ffba67','#ff8989','#c7a6ff','#edf5f7'],lightColors=['#08754e','#1562bf','#984600','#a42938','#683cb2','#25313a'];
 const fmt=(n,d=1)=>Number.isFinite(n)?n.toLocaleString('de-AT',{minimumFractionDigits:d,maximumFractionDigits:d}):'—';
@@ -43,24 +44,34 @@ function render(){
  $('start').textContent=engine.running?'Messung pausieren':'Messung starten';$('save').disabled=engine.running;
 }
 async function setWake(){
- if(wakeLock){try{await wakeLock.release()}catch{}wakeLock=null}
- if(!prefs.awake||!engine.running||document.hidden)return;
- if(!navigator.wakeLock){toast('Wachhalte-Funktion in diesem Browser nicht verfügbar.');return}
- try{wakeLock=await navigator.wakeLock.request('screen')}catch{toast('Bildschirm-Wachhalten nicht verfügbar.')}
+ const generation=++wakeGeneration;
+ if(wakeLock){const previous=wakeLock;wakeLock=null;try{await previous.release()}catch{}}
+ if(generation!==wakeGeneration||!prefs.awake||!engine.running||document.hidden)return;
+ if(!navigator.wakeLock)return;
+ try{const lock=await navigator.wakeLock.request('screen');if(generation!==wakeGeneration||document.hidden||!engine.running){await lock.release();return;}wakeLock=lock;}catch{}
 }
-function stop(status='Pausiert'){trackingGeneration++;if(watch!==null){navigator.geolocation?.clearWatch(watch);watch=null}engine.stop(status);persist();setWake();render()}
+const connection=new GpsConnection({
+ geo:navigator.geolocation,
+ onFix:pos=>{if(document.hidden||!engine.running)return;const c=pos.coords;
+  engine.sample({lat:c.latitude,lon:c.longitude,acc:c.accuracy,raw:c.speed,at:pos.timestamp},prefs.mode);persist();render();},
+ onStatus:message=>{engine.clear(message);persist();render();},
+ onDenied:()=>{engine.stop('Standortzugriff verweigert');persist();setWake();render();toast('Bitte Standortzugriff in Safari bzw. im Browser erlauben und Messung starten.');}
+});
+function stop(status='Pausiert'){
+ prefs.autoTrack=false;savePrefs();connection.stop();engine.stop(status);persist();setWake();render();
+}
 function start(){
- if(!navigator.geolocation||!window.isSecureContext){toast('GPS benötigt einen sicheren HTTPS-Browser und Standortunterstützung.');return}
- engine.start();render();const generation=++trackingGeneration;
- try{watch=navigator.geolocation.watchPosition(pos=>{
-  if(generation!==trackingGeneration||document.hidden)return;const c=pos.coords;
-  engine.sample({lat:c.latitude,lon:c.longitude,acc:c.accuracy,raw:c.speed,at:pos.timestamp},prefs.mode);persist();render();
- },err=>{
-  if(generation!==trackingGeneration)return;
-  if(err.code===1){stop('Standortzugriff verweigert');toast('Bitte Standortzugriff in den Browser-Einstellungen erlauben.')}
-  else{engine.clear(err.code===3?'GPS-Signal wird gesucht':'GPS nicht verfügbar');render()}
- },{enableHighAccuracy:true,maximumAge:0,timeout:15000});setWake()}
- catch{stop('GPS nicht verfügbar');toast('Standortmessung konnte nicht gestartet werden.')}
+ if(!navigator.geolocation||!window.isSecureContext){engine.stop('GPS nicht verfügbar');render();toast('GPS benötigt einen sicheren HTTPS-Browser und Standortunterstützung.');return}
+ prefs.autoTrack=true;savePrefs();
+ if(document.hidden||connection.active)return;
+ engine.start();connection.start();setWake();render();
+}
+function suspend(){
+ if(!engine.running&&!connection.active)return;
+ connection.stop();engine.stop('GPS-Messung unterbrochen');persist();setWake();render();
+}
+function resume(){
+ if(!document.hidden&&prefs.autoTrack&&!connection.active)start();
 }
 function renderHistory(){const el=$('historyList');el.replaceChildren();if(!trips.length){el.textContent='Noch keine gespeicherte Fahrt.';return}for(const trip of trips){const article=document.createElement('article');article.className='trip';const h=document.createElement('h3');h.textContent=trip.mode||'Fahrt';const date=document.createElement('p');date.textContent=new Date(trip.date).toLocaleString('de-AT');const stats=document.createElement('p');stats.textContent=distText(trip.metres)+' · '+duration(trip.seconds)+' · Max. '+speedText(trip.maximum);article.append(h,date,stats);el.append(article)}}
 $('mode').replaceChildren(...modes.map(([id,label,lim])=>new Option(label+(lim?' · '+lim+' km/h':''),id)));$('mode').value=prefs.mode;
@@ -80,8 +91,9 @@ $('install').onclick=()=>$('installDialog').showModal();
 for(const name of ['Genauigkeit','Bedienung','Design']){const l=document.createElement('label');l.className='field';l.textContent=name;const sel=document.createElement('select');sel.dataset.rating=name;for(let i=0;i<=5;i++)sel.add(new Option(i?i+'/5':'Nicht bewertet',String(i)));l.append(sel);$('ratings').append(l)}
 $('feedback').onclick=()=>$('feedbackDialog').showModal();
 $('shareFeedback').onclick=async()=>{const text='Tacho Web Beta\n'+[...document.querySelectorAll('[data-rating]')].map(e=>e.dataset.rating+': '+(e.value==='0'?'nicht bewertet':e.value+'/5')).join('\n')+'\n'+$('notes').value;try{if(navigator.share){await navigator.share({text,title:'Tacho Testfeedback'});toast('Feedback geteilt.')}else if(navigator.clipboard){await navigator.clipboard.writeText(text);toast('Feedback kopiert.')}else{const blob=new Blob([text],{type:'text/plain'});const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='Tacho-Feedback.txt';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);toast('Feedback-Datei erstellt.')}}catch(e){if(e.name!=='AbortError')toast('Feedback konnte nicht geteilt werden.')}};
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&engine.running){engine.clear('GPS-Messung unterbrochen');persist()}else if(engine.running){engine.clear('GPS wird neu gesucht');setWake();render()}});
-window.addEventListener('pagehide',()=>{if(engine.running)stop()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)suspend();else resume()});
+window.addEventListener('pagehide',suspend);
+window.addEventListener('pageshow',e=>{if(e.persisted)resume()});
 media.addEventListener?.('change',applyTheme);window.addEventListener('resize',render);
 document.addEventListener('keydown',e=>{if(e.key==='Escape')document.querySelectorAll('dialog[open]').forEach(x=>x.close())});
-setInterval(()=>{if(engine.running)render()},1000);applyTheme();if('serviceWorker'in navigator&&window.isSecureContext)navigator.serviceWorker.register('./sw.js').catch(()=>{});
+setInterval(()=>{if(engine.running)render()},1000);applyTheme();resume();if('serviceWorker'in navigator&&window.isSecureContext)navigator.serviceWorker.register('./sw.js').catch(()=>{});
